@@ -1,10 +1,8 @@
 {
   "name": "soulplay-back",
   "version": "1.0.0",
-  "description": "backend of the souplay project",
+  "description": "",
   "homepage": "https://github.com/ShreyaSinghal22/souplay-backend#readme",
-  "type": "module",
-
   "bugs": {
     "url": "https://github.com/ShreyaSinghal22/souplay-backend/issues"
   },
@@ -14,19 +12,19 @@
   },
   "license": "ISC",
   "author": "",
-  "main": "index.js",
-
+  "main": "server.js",
+  "type": "module",
   "scripts": {
-    "test": "npm run dev",
-    "start": "node index.js",
-    "dev": "nodemon index.js"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node server.js",
+    "server": "nodemon server.js"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.90.1",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
-    "express": "^5.2.1"
-  },
-  "devDependencies": {
+    "express": "^5.2.1",
+    "multer": "^2.0.2",
     "nodemon": "^3.1.11"
   }
 }
