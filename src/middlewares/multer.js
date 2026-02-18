@@ -1,16 +1,11 @@
 import multer from "multer";
 
-const storage = multer.diskStorage({
-  // 1. ADD THIS: Tell Multer WHERE to save the file locally
-  destination: function (req, file, cb) {
-    cb(null, "uploads/"); 
-  },
-  // 2. This part you already have (adds a timestamp to avoid name conflicts)
-  filename: function (req, file, cb) {
-    cb(null, Date.now() + "-" + file.originalname);
-  }
-});
+// memoryStorage stores files in RAM as Buffer objects
+const storage = multer.memoryStorage();
 
-const upload = multer({ storage: storage });
+const upload = multer({ 
+    storage,
+    limits: { fileSize: 5 * 1024 * 1024 } // Optional: 5MB limit
+});
 
 export default upload;

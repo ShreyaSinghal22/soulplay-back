@@ -1,61 +1,114 @@
 import { supabase } from "../config/supabase.js"; // Import your client
-import fs from "fs"; // Needed to read the file from disk
+import * as mm from 'music-metadata';
 
 const addsong = async (req, res) => {
   try {
     const { name, desc, album } = req.body;
     
-    // 1. Get files from Multer's req.files (as seen in your SS)
-     const imageFile = req.files['image'][0]; // Gets the first (and only) image file
+    // In MemoryStorage, Multer provides a 'buffer'
     const audioFile = req.files['audio'][0];
+    const imageFile = req.files['image'][0];
 
-    // 2. Read the local files created by Multer diskStorage
-    const audioBuffer = fs.readFileSync(audioFile.path);
-    const imageBuffer = fs.readFileSync(imageFile.path);
-
-    // 3. Upload Audio to Supabase Storage
-    const { data: audioData, error: audioError } = await supabase.storage
-      .from('songs') // Your bucket name
-      .upload(`audio/${Date.now()}_${audioFile.originalname}`, audioBuffer, {
-        contentType: audioFile.mimetype
-      });
-
-    // 4. Upload Image to Supabase Storage
-    const { data: imageData, error: imageError } = await supabase.storage
-      .from('images') // Your bucket name
-      .upload(`covers/${Date.now()}_${imageFile.originalname}`, imageBuffer, {
-        contentType: imageFile.mimetype
-      });
-
-    if (audioError || imageError) throw audioError || imageError;
-
-    // 5. Get Public URLs (to save in your DB later)
-    const { data: { publicUrl: audioUrl } } = supabase.storage
+    // 1. Upload directly to Supabase using the buffer
+    const { data: audioData, error: audioErr } = await supabase.storage
       .from('songs')
-      .getPublicUrl(audioData.path);
+      .upload(`audio/${Date.now()}`, audioFile.buffer, { 
+        contentType: audioFile.mimetype // Essential for media
+      });
 
-    const { data: { publicUrl: imageUrl } } = supabase.storage
+    const { data: imageData, error: imageErr } = await supabase.storage
       .from('images')
-      .getPublicUrl(imageData.path);
+      .upload(`covers/${Date.now()}`, imageFile.buffer, { 
+        contentType: imageFile.mimetype 
+      });
 
-    // 6. CLEANUP: Delete files from your local 'uploads' folder
-    fs.unlinkSync(audioFile.path);
-    fs.unlinkSync(imageFile.path);
+    if (audioErr || imageErr) throw audioErr || imageErr;
 
-    res.status(200).json({ 
-      message: "Song added successfully", 
-      audioUrl, 
-      imageUrl 
-    });
+    // 2. Get Public URLs (Make sure buckets are set to 'Public' in Supabase)
+    const audioUrl = supabase.storage.from('songs').getPublicUrl(audioData.path).data.publicUrl;
+    const imageUrl = supabase.storage.from('images').getPublicUrl(imageData.path).data.publicUrl;
+
+    // 1. Manually extract the duration from the buffer
+    const metadata = await mm.parseBuffer(audioFile.buffer, audioFile.mimetype);
+    const totalSeconds = metadata.format.duration;
+
+    // 2. Format it into mm:ss (Same logic as the Cloudinary screenshot)
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = Math.floor(totalSeconds % 60);
+    const duration = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+    // 3. Save to Database (Postgres)
+    const { error: dbError } = await supabase
+      .from('songs_table')
+      .insert([{ name, description: desc, album, audio_url: audioUrl, image_url: imageUrl, duration: duration }]);
+
+    if (dbError) throw dbError;
+
+    res.status(200).json({ success: true, message: "Song added successfully!",
+      data: {
+        name: req.body.name, // The song name from your form
+        album: req.body.album, // The album name
+        audioUrl: audioUrl, // The public URL for the audio file
+        imageUrl: imageUrl, // The public URL for the image file
+        audioDetails: {
+            originalName: req.files['audio'][0].originalname, // Original filename
+            size: req.files['audio'][0].size // File size in bytes
+       }
+      } 
+     });
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Upload failed", error: error.message });
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
 const listsong = async (req, res) => {
+  try {
+    // 1. Fetch all rows from your 'songs' table
+    // .select('*') gets every column
+    const { data, error } = await supabase
+      .from('songs_table') // Replace with your actual table name
+      .select('*')
+      .order('created_at', { ascending: true }); // Optional: Show newest songs first
 
-}
+    // 2. Check for Supabase errors
+    if (error) {
+      throw error;
+    }
 
-export { addsong, listsong };
+    // 3. Send the data back as JSON
+    res.status(200).json({ 
+      success: true, 
+      songs: data 
+    });
+
+  } catch (error) {
+    console.error("Fetch Error:", error.message);
+    res.status(500).json({ 
+      success: false, 
+      message: "Could not fetch songs", 
+      error: error.message 
+    });
+  }
+};
+ const removeSong = async(req, res) => {
+  try {
+    const { id } = await req.json();
+    if (!id) {
+      return res.status(400).json({ success: false, message: "Song ID is required!" });
+    }
+    
+    const { error } = await supabase
+      .from('songs_table')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw error;
+
+    res.status(200).json({ success: true, message: "Song removed successfully!" });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+ }
+
+export { addsong, listsong, removeSong };
