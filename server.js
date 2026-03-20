@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import 'dotenv/config'
 import songRouter from './src/routes/songRoute.js';
+import albumRouter from './src/routes/albumRoute.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -12,6 +13,7 @@ app.use(cors());
 
 //initializing routes
 app.use("/api/song",songRouter);
+app.use("/api/album", albumRouter);
 
 app.get('/', (req, res) => {
   res.send('Welcome to the SoulPlay API!');

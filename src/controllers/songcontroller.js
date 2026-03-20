@@ -4,6 +4,7 @@ import * as mm from 'music-metadata';
 const addsong = async (req, res) => {
   try {
     const { name, desc, album } = req.body;
+
     
     // In MemoryStorage, Multer provides a 'buffer'
     const audioFile = req.files['audio'][0];
@@ -50,10 +51,6 @@ const addsong = async (req, res) => {
         album: req.body.album, // The album name
         audioUrl: audioUrl, // The public URL for the audio file
         imageUrl: imageUrl, // The public URL for the image file
-        audioDetails: {
-            originalName: req.files['audio'][0].originalname, // Original filename
-            size: req.files['audio'][0].size // File size in bytes
-       }
       } 
      });
 
@@ -91,24 +88,25 @@ const listsong = async (req, res) => {
     });
   }
 };
- const removeSong = async(req, res) => {
-  try {
-    const { id } = await req.json();
-    if (!id) {
-      return res.status(400).json({ success: false, message: "Song ID is required!" });
-    }
-    
-    const { error } = await supabase
-      .from('songs_table')
-      .delete()
-      .eq('id', id);
 
-    if (error) throw error;
-
-    res.status(200).json({ success: true, message: "Song removed successfully!" });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+const removeSong = async(req, res) => {
+try {
+  const { id } =  req.body; // Assuming the song ID is sent in the request body
+  if (!id) {
+    return res.status(400).json({ success: false, message: "Song ID is required!" });
   }
- }
+  
+  const { error } = await supabase
+    .from('songs_table')
+    .delete()
+    .eq('id', id);
+
+  if (error) throw error;
+
+  res.status(200).json({ success: true, message: "Song removed successfully!" });
+} catch (error) {
+  res.status(500).json({ success: false, message: error.message });
+}
+}
 
 export { addsong, listsong, removeSong };
